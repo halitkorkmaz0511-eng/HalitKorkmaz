@@ -1,0 +1,1512 @@
+<!doctype html>
+<html lang="tr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="description" content="CanCan 2D Strateji Oyunu'nu ücretsiz online oyna. Mavi ve Kırmızı oyuncularla 10x10 haritada güçleri topla, taktik kur ve rakibini yen." />
+  <meta name="robots" content="index, follow" />
+  <meta property="og:type" content="website" />
+  <meta property="og:title" content="CanCan 2D Strateji Oyunu" />
+  <meta property="og:description" content="Ücretsiz online 2D strateji oyunu: güçleri topla, engelleri aş, rakibini alt et." />
+  <title>Cancan — 2D Strateji</title>
+  <style>
+    :root {
+      --bg-from: #0f0c29;
+      --bg-mid:  #302b63;
+      --bg-to:   #24243e;
+      --surface: rgba(255,255,255,0.06);
+      --surface-border: rgba(255,255,255,0.12);
+      --ink: #f1f5f9;
+      --ink-muted: #94a3b8;
+      --blue: #3b82f6;
+      --blue-glow: rgba(59,130,246,0.35);
+      --red: #ef4444;
+      --red-glow: rgba(239,68,68,0.35);
+      --green: #22c55e;
+      --amber: #f59e0b;
+      --tile-light: #1e293b;
+      --tile-dark:  #0f172a;
+      --radius-lg: 20px;
+      --radius-md: 12px;
+    }
+
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      min-height: 100vh;
+      font-family: "Inter", "Segoe UI", sans-serif;
+      color: var(--ink);
+      background: linear-gradient(135deg, var(--bg-from), var(--bg-mid), var(--bg-to));
+      display: grid;
+      place-items: center;
+      padding: 24px 16px;
+    }
+
+    .game-shell {
+      width: min(1040px, 100%);
+      display: grid;
+      grid-template-columns: 1fr 300px;
+      gap: 20px;
+      animation: rise 500ms ease both;
+    }
+
+    .board-wrap,
+    .panel {
+      background: var(--surface);
+      border: 1px solid var(--surface-border);
+      border-radius: var(--radius-lg);
+      backdrop-filter: blur(20px);
+      -webkit-backdrop-filter: blur(20px);
+      box-shadow: 0 24px 60px rgba(0,0,0,0.5);
+    }
+
+    .board-wrap {
+      padding: 18px;
+    }
+
+    .panel {
+      padding: 22px 18px;
+      display: flex;
+      flex-direction: column;
+      gap: 0;
+    }
+
+    .game-title {
+      font-size: 1.1rem;
+      font-weight: 900;
+      letter-spacing: 0.12em;
+      text-transform: uppercase;
+      color: var(--ink-muted);
+      margin-bottom: 12px;
+    }
+
+    #gameCanvas {
+      width: 100%;
+      height: auto;
+      border-radius: var(--radius-md);
+      display: block;
+      border: 1px solid var(--surface-border);
+      touch-action: manipulation;
+    }
+
+    .menu-overlay {
+      position: fixed;
+      inset: 0;
+      display: grid;
+      place-items: center;
+      background: rgba(2, 6, 23, 0.72);
+      backdrop-filter: blur(16px);
+      z-index: 20;
+      padding: 24px;
+    }
+
+    .menu-overlay.hidden {
+      display: none;
+    }
+
+    .menu-card {
+      width: min(540px, 100%);
+      border-radius: 24px;
+      border: 1px solid rgba(255,255,255,0.16);
+      background: linear-gradient(180deg, rgba(15,23,42,0.94), rgba(30,41,59,0.92));
+      box-shadow: 0 30px 90px rgba(0,0,0,0.55);
+      padding: 28px;
+      text-align: center;
+      animation: rise 420ms ease both;
+    }
+
+    .menu-kicker {
+      font-size: 0.78rem;
+      letter-spacing: 0.2em;
+      text-transform: uppercase;
+      color: #94a3b8;
+      margin-bottom: 10px;
+    }
+
+    .menu-title {
+      font-size: clamp(2rem, 5vw, 3.4rem);
+      font-weight: 900;
+      line-height: 1;
+      margin-bottom: 12px;
+      background: linear-gradient(90deg, #60a5fa, #a78bfa, #f472b6);
+      background-clip: text;
+      -webkit-background-clip: text;
+      color: transparent;
+    }
+
+    .menu-subtitle {
+      color: #cbd5e1;
+      line-height: 1.6;
+      margin-bottom: 18px;
+    }
+
+    .menu-actions {
+      display: flex;
+      gap: 12px;
+      justify-content: center;
+      flex-wrap: wrap;
+    }
+
+    .menu-picks {
+      display: grid;
+      grid-template-columns: 1fr;
+      gap: 10px;
+      margin-bottom: 14px;
+      text-align: left;
+    }
+
+    .menu-pick label {
+      display: block;
+      font-size: 0.8rem;
+      color: #cbd5e1;
+      margin-bottom: 6px;
+      letter-spacing: 0.04em;
+      text-transform: uppercase;
+    }
+
+    .menu-pick select {
+      width: 100%;
+      border-radius: 10px;
+      border: 1px solid rgba(255,255,255,0.2);
+      background: rgba(15,23,42,0.8);
+      color: #f1f5f9;
+      padding: 10px;
+      font-size: 0.92rem;
+    }
+
+    .button-secondary {
+      background: linear-gradient(135deg, #1e293b, #334155);
+      color: #e2e8f0;
+      box-shadow: 0 4px 16px rgba(15,23,42,0.28);
+    }
+
+    .button-secondary:hover {
+      box-shadow: 0 8px 24px rgba(15,23,42,0.38);
+    }
+
+    /* --- panel içi --- */
+    .panel-title {
+      font-size: 1.5rem;
+      font-weight: 900;
+      letter-spacing: 0.04em;
+      margin-bottom: 18px;
+      background: linear-gradient(90deg, #60a5fa, #a78bfa);
+      -webkit-background-clip: text;
+      background-clip: text;
+      -webkit-text-fill-color: transparent;
+    }
+
+    .turn-row {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      margin-bottom: 10px;
+    }
+
+    .turn-label {
+      font-size: 0.78rem;
+      font-weight: 700;
+      letter-spacing: 0.1em;
+      text-transform: uppercase;
+      color: var(--ink-muted);
+    }
+
+    .badge {
+      display: inline-flex;
+      align-items: center;
+      padding: 5px 14px;
+      border-radius: 999px;
+      color: #fff;
+      font-weight: 800;
+      font-size: 0.82rem;
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+      box-shadow: 0 0 14px var(--badge-glow, transparent);
+      transition: box-shadow 300ms;
+    }
+
+    .p1 { background: var(--blue);  --badge-glow: var(--blue-glow); }
+    .p2 { background: var(--red);   --badge-glow: var(--red-glow); }
+
+    #infoText {
+      font-size: 0.9rem;
+      color: var(--ink);
+      min-height: 2.4em;
+      line-height: 1.5;
+      margin-bottom: 10px;
+      padding: 10px 12px;
+      background: rgba(255,255,255,0.04);
+      border-radius: var(--radius-md);
+      border: 1px solid var(--surface-border);
+    }
+
+    .stat-block {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      margin-bottom: 14px;
+    }
+
+    .stat-card {
+      padding: 10px 12px;
+      border-radius: var(--radius-md);
+      border: 1px solid var(--surface-border);
+      background: rgba(255,255,255,0.04);
+    }
+
+    .stat-card.blue-card { border-color: rgba(59,130,246,0.4); }
+    .stat-card.red-card  { border-color: rgba(239,68,68,0.4); }
+
+    .stat-name {
+      font-size: 0.72rem;
+      font-weight: 800;
+      letter-spacing: 0.1em;
+      text-transform: uppercase;
+      margin-bottom: 4px;
+    }
+
+    .stat-card.blue-card .stat-name { color: #60a5fa; }
+    .stat-card.red-card  .stat-name { color: #f87171; }
+
+    .stat-hp {
+      font-size: 1.25rem;
+      font-weight: 900;
+    }
+
+    .stat-hp-bar {
+      height: 4px;
+      background: rgba(255,255,255,0.1);
+      border-radius: 99px;
+      margin: 4px 0 6px;
+      overflow: hidden;
+    }
+
+    .stat-hp-fill {
+      height: 100%;
+      border-radius: 99px;
+      transition: width 300ms ease;
+    }
+
+    .blue-card .stat-hp-fill { background: var(--blue); }
+    .red-card  .stat-hp-fill { background: var(--red); }
+
+    .stat-powers {
+      font-size: 0.78rem;
+      color: var(--ink-muted);
+    }
+
+    .power-pip {
+      display: inline-block;
+      padding: 2px 7px;
+      border-radius: 6px;
+      background: rgba(245,158,11,0.2);
+      color: var(--amber);
+      font-weight: 700;
+      font-size: 0.72rem;
+      margin-right: 3px;
+    }
+
+    .divider {
+      height: 1px;
+      background: var(--surface-border);
+      margin: 14px 0;
+    }
+
+    .btns {
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
+      margin-bottom: 14px;
+    }
+
+    button {
+      border: none;
+      border-radius: var(--radius-md);
+      padding: 10px 18px;
+      background: linear-gradient(135deg, #93c5fd, #c4b5fd);
+      color: #0f172a;
+      font-weight: 800;
+      font-size: 0.85rem;
+      letter-spacing: 0.05em;
+      cursor: pointer;
+      box-shadow: 0 4px 16px rgba(59,130,246,0.3);
+    }
+
+    button:hover {
+      transform: translateY(-2px);
+      box-shadow: 0 8px 24px rgba(59,130,246,0.45);
+    }
+
+    button:active {
+      transform: translateY(0);
+    }
+
+    .hint {
+      font-size: 0.78rem;
+      color: var(--ink-muted);
+      line-height: 1.65;
+    }
+
+    .hint strong {
+      color: var(--amber);
+      font-weight: 700;
+    }
+
+    @keyframes rise {
+      from { transform: translateY(12px); opacity: 0; }
+      to   { transform: translateY(0);    opacity: 1; }
+    }
+
+    @media (max-width: 860px) {
+      .game-shell { grid-template-columns: 1fr; }
+    }
+
+    .seo-content {
+      width: min(1040px, 100%);
+      margin-top: 18px;
+      border: 1px solid var(--surface-border);
+      border-radius: var(--radius-lg);
+      background: var(--surface);
+      box-shadow: 0 20px 50px rgba(0,0,0,0.35);
+      padding: 20px;
+      color: var(--ink);
+    }
+
+    .seo-content h2 {
+      font-size: 1.15rem;
+      margin-bottom: 8px;
+    }
+
+    .seo-content p {
+      color: #cbd5e1;
+      line-height: 1.6;
+      margin-bottom: 10px;
+      font-size: 0.95rem;
+    }
+
+    .seo-content ul {
+      margin-left: 18px;
+      color: #cbd5e1;
+      line-height: 1.6;
+      font-size: 0.92rem;
+    }
+  </style>
+</head>
+<body>
+  <div class="game-shell">
+    <section class="board-wrap">
+      <div class="game-title">Cancan &mdash; 2D Strateji</div>
+      <canvas id="gameCanvas" width="640" height="640"></canvas>
+    </section>
+
+    <aside class="panel">
+      <div class="panel-title">Cancan</div>
+
+      <div class="turn-row">
+        <span class="turn-label">Sıra:</span>
+        <span id="turnBadge" class="badge p1">Mavi</span>
+      </div>
+
+      <div id="infoText">Oyununu seç ve yeşil karelere hareket et.</div>
+      <div id="statusText" style="margin-top:8px;color:#94a3b8;font-size:0.78rem;">Oyun hazır değil.</div>
+
+      <div class="stat-block" id="statBlock">
+        <div class="stat-card blue-card">
+          <div class="stat-name">Mavi</div>
+          <div class="stat-hp" id="p1hp">6</div>
+          <div class="stat-hp-bar"><div class="stat-hp-fill" id="p1bar" style="width:100%"></div></div>
+          <div class="stat-powers" id="p1powers">Güç yok</div>
+        </div>
+        <div class="stat-card red-card">
+          <div class="stat-name">Kırmızı</div>
+          <div class="stat-hp" id="p2hp">6</div>
+          <div class="stat-hp-bar"><div class="stat-hp-fill" id="p2bar" style="width:100%"></div></div>
+          <div class="stat-powers" id="p2powers">Güç yok</div>
+        </div>
+      </div>
+
+      <div class="divider"></div>
+
+      <div class="btns">
+        <button id="abilityBtn">Yetenek Kullan</button>
+        <button id="soundBtn" class="button-secondary">Ses: Açık</button>
+        <button id="pauseBtn" class="button-secondary">Duraklat</button>
+        <button id="resetBtn">Yeniden Başlat</button>
+      </div>
+
+      <div class="hint">
+        <strong>⚡ H</strong> Hız — 2 kare hareket<br>
+        <strong>✦ Ç</strong> Çapraz — çapraz yönler açılır<br>
+        <strong>↑ A</strong> Atlama — engel aşma<br><br>
+        <strong>🛡 Kalkan</strong> — bir ölümcül darbeyi engeller<br>
+        <strong>＋ İyileşme</strong> — can yeniler<br><br>
+        Rakibin karesine adım at → rakip ölür.
+      </div>
+    </aside>
+  </div>
+
+  <section class="seo-content" aria-label="CanCan oyunu hakkında">
+    <h2>CanCan 2D Strateji Oyunu</h2>
+    <p>
+      CanCan, tarayıcıda oynanan ücretsiz bir 2D strateji oyunudur. 10x10 kare tabanlı haritada
+      Mavi ve Kırmızı oyuncular sırayla hareket eder. Amaç, rakibin bulunduğu kareye ulaşarak oyunu kazanmaktır.
+    </p>
+    <h2>Nasıl Oynanır?</h2>
+    <ul>
+      <li>Yeşil işaretli kareler o turda gidebileceğin geçerli hamlelerdir.</li>
+      <li>Güç ikonlarını toplayarak hız, çapraz hareket, atlama, kalkan ve iyileşme avantajı elde edebilirsin.</li>
+      <li>Tuzaklar can azaltır; duvarlar yolu kapatır.</li>
+      <li>Rakibin karesine adım attığında rakibini elersin.</li>
+    </ul>
+  </section>
+
+  <div class="menu-overlay" id="menuOverlay">
+    <div class="menu-card">
+      <div class="menu-kicker">Yeni 2D Strateji Oyunu</div>
+      <div class="menu-title">Cancan</div>
+      <div class="menu-subtitle">
+        10x10 haritada Mavi ve Kırmızı çarpışır.<br>
+        Güçleri topla, tuzaklardan kaç ve rakibinin karesine basarak kazan.
+      </div>
+      <div class="menu-picks">
+        <div class="menu-pick">
+          <label for="p1Character">Mavi Oyuncu Karakteri</label>
+          <select id="p1Character">
+            <option value="minoto">Minoto (Yıkıcı)</option>
+            <option value="hunter">Hunter (Gözcü)</option>
+            <option value="builder">İnşaatçı (Mimar)</option>
+            <option value="portal">Portal (Gezgin)</option>
+            <option value="frog">Kurbağa (Sıçrayan)</option>
+            <option value="trickster">Tuzakçı (Kurnaz)</option>
+          </select>
+        </div>
+        <div class="menu-pick">
+          <label for="p2Character">Kırmızı Oyuncu Karakteri</label>
+          <select id="p2Character">
+            <option value="hunter">Hunter (Gözcü)</option>
+            <option value="minoto">Minoto (Yıkıcı)</option>
+            <option value="builder">İnşaatçı (Mimar)</option>
+            <option value="portal">Portal (Gezgin)</option>
+            <option value="frog">Kurbağa (Sıçrayan)</option>
+            <option value="trickster">Tuzakçı (Kurnaz)</option>
+          </select>
+        </div>
+      </div>
+      <div class="menu-actions">
+        <button id="startBtn">Oyunu Başlat</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const canvas = document.getElementById("gameCanvas");
+    const ctx = canvas.getContext("2d");
+    const turnBadge = document.getElementById("turnBadge");
+    const infoText = document.getElementById("infoText");
+    const statusText = document.getElementById("statusText");
+    const menuOverlay = document.getElementById("menuOverlay");
+    const startBtn = document.getElementById("startBtn");
+    const pauseBtn = document.getElementById("pauseBtn");
+    const resetBtn = document.getElementById("resetBtn");
+    const abilityBtn = document.getElementById("abilityBtn");
+    const soundBtn = document.getElementById("soundBtn");
+    const p1CharacterSelect = document.getElementById("p1Character");
+    const p2CharacterSelect = document.getElementById("p2Character");
+
+    const GRID = 10;
+    const TILE = canvas.width / GRID;
+    const WALL_COUNT = 14;
+    const MAP_TRAP_COUNT = 3;
+    const MAP_TRAP_DAMAGE = 3;
+    const MAX_HP = 6;
+    const POWERUP_TYPES = ["speed", "diagonal", "jump", "shield", "heal"];
+
+    const CHARACTERS = {
+      minoto: {
+        label: "Minoto (Yıkıcı)",
+        ability: "Yıkım",
+        cooldown: 2,
+        description: "Bitişik duvarı kırar."
+      },
+      hunter: {
+        label: "Hunter (Gözcü)",
+        ability: "Keskin Atış",
+        cooldown: 2,
+        description: "Aynı satır/sütunda engel yoksa hedefi vurur."
+      },
+      builder: {
+        label: "İnşaatçı (Mimar)",
+        ability: "Duvar Kur",
+        cooldown: 1,
+        description: "Bitişik boş kareye duvar yerleştirir."
+      },
+      portal: {
+        label: "Portal (Gezgin)",
+        ability: "Portal Kur",
+        cooldown: 1,
+        description: "2 portal yerleştirir; üstünden geçince diğerine gider."
+      },
+      frog: {
+        label: "Kurbağa (Sıçrayan)",
+        ability: "Sıçrama",
+        cooldown: 2,
+        description: "3 kare menzile sıçrar, duvarları aşar."
+      },
+      trickster: {
+        label: "Tuzakçı (Kurnaz)",
+        ability: "Ölüm Tuzağı",
+        cooldown: 2,
+        description: "Tek aktif kalıcı tuzak kurar. Düşman anında ölür."
+      }
+    };
+
+    const POWERUP_META = {
+      speed: { color: "#38bdf8", glow: "rgba(56,189,248,0.55)", symbol: "⚡", label: "Hız" },
+      diagonal: { color: "#a78bfa", glow: "rgba(167,139,250,0.55)", symbol: "✦", label: "Çapraz" },
+      jump: { color: "#4ade80", glow: "rgba(74,222,128,0.55)", symbol: "↑", label: "Atlama" },
+      shield: { color: "#f59e0b", glow: "rgba(245,158,11,0.55)", symbol: "🛡", label: "Kalkan" },
+      heal: { color: "#fb7185", glow: "rgba(251,113,133,0.55)", symbol: "＋", label: "İyileşme" }
+    };
+
+    let game = null;
+    let lastFrameTime = 0;
+    let audioCtx = null;
+    let soundEnabled = true;
+
+    function ensureAudioContext() {
+      if (audioCtx) {
+        return audioCtx;
+      }
+
+      const Ctx = globalThis.AudioContext || globalThis.webkitAudioContext;
+      if (!Ctx) {
+        return null;
+      }
+
+      audioCtx = new Ctx();
+      return audioCtx;
+    }
+
+    function playTone(freq, duration, type, volume, when = 0) {
+      const ctx = ensureAudioContext();
+      if (!ctx || !soundEnabled) {
+        return;
+      }
+
+      const startAt = ctx.currentTime + when;
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      osc.type = type;
+      osc.frequency.setValueAtTime(freq, startAt);
+      gain.gain.setValueAtTime(0.0001, startAt);
+      gain.gain.exponentialRampToValueAtTime(Math.max(0.0002, volume), startAt + 0.01);
+      gain.gain.exponentialRampToValueAtTime(0.0001, startAt + duration);
+      osc.connect(gain);
+      gain.connect(ctx.destination);
+      osc.start(startAt);
+      osc.stop(startAt + duration + 0.02);
+    }
+
+    function playSound(kind) {
+      if (!soundEnabled) {
+        return;
+      }
+
+      if (kind === "button") {
+        playTone(480, 0.06, "triangle", 0.05);
+        return;
+      }
+      if (kind === "move") {
+        playTone(320, 0.08, "square", 0.045);
+        return;
+      }
+      if (kind === "powerup") {
+        playTone(620, 0.07, "triangle", 0.06);
+        playTone(860, 0.1, "triangle", 0.05, 0.05);
+        return;
+      }
+      if (kind === "trap") {
+        playTone(180, 0.12, "sawtooth", 0.06);
+        return;
+      }
+      if (kind === "ability") {
+        playTone(540, 0.06, "triangle", 0.045);
+        playTone(740, 0.08, "triangle", 0.04, 0.04);
+        return;
+      }
+      if (kind === "kill") {
+        playTone(220, 0.08, "sawtooth", 0.07);
+        playTone(140, 0.16, "sawtooth", 0.055, 0.08);
+      }
+    }
+
+    function toggleSound() {
+      soundEnabled = !soundEnabled;
+      soundBtn.textContent = `Ses: ${soundEnabled ? "Açık" : "Kapalı"}`;
+      if (soundEnabled) {
+        playSound("button");
+      }
+    }
+
+    function randomInt(max) {
+      return Math.floor(Math.random() * max);
+    }
+
+    function inBounds(x, y) {
+      return x >= 0 && y >= 0 && x < GRID && y < GRID;
+    }
+
+    function teamColor(team) {
+      return team === 1 ? "#2563eb" : "#dc2626";
+    }
+
+    function tileColor(x, y) {
+      return (x + y) % 2 === 0 ? "#1e293b" : "#0f172a";
+    }
+
+    function playerByTeam(team) {
+      return game.players.find(p => p.team === team) || null;
+    }
+
+    function currentPlayer() {
+      return playerByTeam(game.turn);
+    }
+
+    function enemyPlayer() {
+      return game.players.find(p => p.team !== game.turn) || null;
+    }
+
+    function getPlayerAt(x, y) {
+      return game.players.find(p => p.x === x && p.y === y) || null;
+    }
+
+    function getObstacleAt(x, y) {
+      return game.obstacles.find(o => o.x === x && o.y === y) || null;
+    }
+
+    function isWallAt(x, y) {
+      const o = getObstacleAt(x, y);
+      return o && o.type === "wall";
+    }
+
+    function getDeadlyTrapAt(x, y) {
+      const o = getObstacleAt(x, y);
+      return o && o.type === "deadlyTrap" ? o : null;
+    }
+
+    function hasPowerupAt(x, y) {
+      return game.powerups.some(p => p.x === x && p.y === y);
+    }
+
+    function lineIntersectsWall(fromX, fromY, toX, toY) {
+      const steps = Math.max(Math.abs(toX - fromX), Math.abs(toY - fromY));
+      if (steps <= 1) {
+        return false;
+      }
+
+      const stepX = (toX - fromX) / steps;
+      const stepY = (toY - fromY) / steps;
+      for (let i = 1; i < steps; i++) {
+        const x = fromX + stepX * i;
+        const y = fromY + stepY * i;
+        if (isWallAt(x, y)) {
+          return true;
+        }
+      }
+      return false;
+    }
+
+    function moveRange(player) {
+      return player.powers.speed ? 2 : 1;
+    }
+
+    function isMoveAllowed(player, targetX, targetY, dx, dy, range) {
+      if (!inBounds(targetX, targetY)) {
+        return false;
+      }
+
+      const dist = Math.max(Math.abs(dx), Math.abs(dy));
+      if (dist > range) {
+        return false;
+      }
+
+      const diagonal = dx !== 0 && dy !== 0;
+      if (diagonal && !player.powers.diagonal) {
+        return false;
+      }
+
+      if (isWallAt(targetX, targetY)) {
+        return false;
+      }
+
+      const occ = getPlayerAt(targetX, targetY);
+      if (occ && occ.team === player.team) {
+        return false;
+      }
+
+      if (!player.powers.jump && lineIntersectsWall(player.x, player.y, targetX, targetY)) {
+        return false;
+      }
+
+      return true;
+    }
+
+    function movableTiles(player) {
+      const range = moveRange(player);
+      const out = [];
+      for (let dy = -range; dy <= range; dy++) {
+        for (let dx = -range; dx <= range; dx++) {
+          if (dx === 0 && dy === 0) {
+            continue;
+          }
+          const tx = player.x + dx;
+          const ty = player.y + dy;
+          if (isMoveAllowed(player, tx, ty, dx, dy, range)) {
+            out.push({ x: tx, y: ty });
+          }
+        }
+      }
+      return out;
+    }
+
+    function placeWalls(state) {
+      while (state.obstacles.filter(o => o.type === "wall").length < WALL_COUNT) {
+        const x = randomInt(GRID);
+        const y = randomInt(GRID);
+        const occupied = state.players.some(p => p.x === x && p.y === y);
+        const hasObstacle = state.obstacles.some(o => o.x === x && o.y === y);
+        if (!occupied && !hasObstacle) {
+          state.obstacles.push({ type: "wall", x, y });
+        }
+      }
+    }
+
+    function placeMapTraps(state) {
+      while (state.obstacles.filter(o => o.type === "trap").length < MAP_TRAP_COUNT) {
+        const x = randomInt(GRID);
+        const y = randomInt(GRID);
+        const occupied = state.players.some(p => p.x === x && p.y === y);
+        const hasObstacle = state.obstacles.some(o => o.x === x && o.y === y);
+        if (!occupied && !hasObstacle) {
+          state.obstacles.push({ type: "trap", x, y });
+        }
+      }
+    }
+
+    function placePowerups(state) {
+      const placed = [];
+      for (const type of POWERUP_TYPES) {
+        let ok = false;
+        let x = 0;
+        let y = 0;
+        while (!ok) {
+          x = randomInt(GRID);
+          y = randomInt(GRID);
+          const blocked = state.obstacles.some(o => o.x === x && o.y === y);
+          const occupied = state.players.some(p => p.x === x && p.y === y);
+          const dup = placed.some(p => p.x === x && p.y === y);
+          ok = !blocked && !occupied && !dup;
+        }
+        placed.push({ type, x, y });
+      }
+      state.powerups = placed;
+    }
+
+    function newGameState() {
+      const p1Char = p1CharacterSelect.value;
+      const p2Char = p2CharacterSelect.value;
+
+      const state = {
+        turn: 1,
+        started: false,
+        paused: false,
+        players: [
+          {
+            id: "p1",
+            name: "Mavi",
+            team: 1,
+            x: 0,
+            y: 0,
+            hp: MAX_HP,
+            actionDone: false,
+            abilityArmed: false,
+            cooldown: 0,
+            characterId: p1Char,
+            trapCharges: p1Char === "trickster" ? 2 : 0,
+            powers: { speed: false, diagonal: false, jump: false, shield: false }
+          },
+          {
+            id: "p2",
+            name: "Kırmızı",
+            team: 2,
+            x: GRID - 1,
+            y: GRID - 1,
+            hp: MAX_HP,
+            actionDone: false,
+            abilityArmed: false,
+            cooldown: 0,
+            characterId: p2Char,
+            trapCharges: p2Char === "trickster" ? 2 : 0,
+            powers: { speed: false, diagonal: false, jump: false, shield: false }
+          }
+        ],
+        obstacles: [],
+        powerups: [],
+        effect: null,
+        portals: { 1: [], 2: [] }
+      };
+
+      placeWalls(state);
+      placeMapTraps(state);
+      placePowerups(state);
+      return state;
+    }
+
+    function powerSummaryHTML(player) {
+      const pips = [];
+      pips.push(`<span class='power-pip'>${CHARACTERS[player.characterId].label}</span>`);
+      if (player.powers.speed) { pips.push("<span class='power-pip'>⚡ Hız</span>"); }
+      if (player.powers.diagonal) { pips.push("<span class='power-pip'>✦ Çapraz</span>"); }
+      if (player.powers.jump) { pips.push("<span class='power-pip'>↑ Atlama</span>"); }
+      if (player.powers.shield) { pips.push("<span class='power-pip'>🛡 Kalkan</span>"); }
+      if (player.characterId === "trickster") {
+        pips.push(`<span class='power-pip'>🕳 Tuzak: ${player.trapCharges}</span>`);
+      }
+      return pips.join("");
+    }
+
+    function updatePowerupLegend() {
+      const hint = document.querySelector(".hint");
+      if (!hint) {
+        return;
+      }
+
+      hint.innerHTML = `
+        <strong>⚡ H</strong> Hız — 2 kare hareket<br>
+        <strong>✦ Ç</strong> Çapraz — çapraz yönler açılır<br>
+        <strong>↑ A</strong> Atlama — engel aşma<br>
+        <strong>🛡 K</strong> Kalkan — bir ölümcül darbeyi engeller<br>
+        <strong>🕳 T</strong> Tuzak — üzerine basan 3 can kaybeder<br>
+        <strong>＋ İ</strong> İyileşme — can yeniler<br><br>
+        Her tur tek aksiyon: hareket veya yetenek.
+      `;
+    }
+
+    function createEffect(kind, x, y, color) {
+      game.effect = { kind, x, y, life: 0.5, color };
+    }
+
+    function updateEffect(dt) {
+      if (!game.effect) {
+        return;
+      }
+      game.effect.life -= dt;
+      if (game.effect.life <= 0) {
+        game.effect = null;
+      }
+    }
+
+    function drawEffect() {
+      if (!game.effect) {
+        return;
+      }
+
+      const fx = game.effect;
+      const cx = fx.x * TILE + TILE / 2;
+      const cy = fx.y * TILE + TILE / 2;
+      const progress = Math.max(0, 1 - fx.life / 0.5);
+      const radius = TILE * (0.2 + progress * 0.65);
+
+      ctx.save();
+      ctx.globalCompositeOperation = "lighter";
+      ctx.strokeStyle = fx.color;
+      ctx.lineWidth = 3 + progress * 3;
+      ctx.globalAlpha = 0.9 - progress * 0.65;
+      ctx.beginPath();
+      ctx.arc(cx, cy, radius, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.restore();
+    }
+
+    function isGameOver() {
+      return game.players.some(p => p.hp <= 0);
+    }
+
+    function winnerName() {
+      const alive = game.players.find(p => p.hp > 0);
+      return alive ? alive.name : "Berabere";
+    }
+
+    function consumePowerup(player) {
+      const idx = game.powerups.findIndex(p => p.x === player.x && p.y === player.y);
+      if (idx === -1) {
+        return;
+      }
+
+      const picked = game.powerups[idx];
+      game.powerups.splice(idx, 1);
+
+      if (picked.type === "heal") {
+        player.hp = Math.min(MAX_HP, player.hp + 2);
+        infoText.textContent = `${player.name} iyileşme aldı!`;
+        createEffect("heal", player.x, player.y, POWERUP_META.heal.color);
+        playSound("powerup");
+        return;
+      }
+
+      player.powers[picked.type] = true;
+      infoText.textContent = `${player.name} ${POWERUP_META[picked.type].label} gücünü aldı!`;
+      createEffect("powerup", player.x, player.y, POWERUP_META[picked.type].color);
+      playSound("powerup");
+    }
+
+    function applyShieldLogic(attacker, defender) {
+      if (!defender.powers.shield) {
+        return false;
+      }
+
+      defender.powers.shield = false;
+      infoText.textContent = `${defender.name} kalkanını kullandı!`;
+      createEffect("shield", defender.x, defender.y, POWERUP_META.shield.color);
+      return true;
+    }
+
+    function applyPortalTransit(player) {
+      const portals = game.portals[player.team];
+      if (portals.length !== 2) {
+        return;
+      }
+
+      if (player.x === portals[0].x && player.y === portals[0].y) {
+        const destination = portals[1];
+        if (!getPlayerAt(destination.x, destination.y)) {
+          player.x = destination.x;
+          player.y = destination.y;
+        }
+      } else if (player.x === portals[1].x && player.y === portals[1].y) {
+        const destination = portals[0];
+        if (!getPlayerAt(destination.x, destination.y)) {
+          player.x = destination.x;
+          player.y = destination.y;
+        }
+      }
+    }
+
+    function checkDeadlyTrap(player) {
+      const trap = getDeadlyTrapAt(player.x, player.y);
+      if (!trap || trap.ownerTeam === player.team) {
+        return false;
+      }
+
+      player.hp = 0;
+      createEffect("kill", player.x, player.y, "#ef4444");
+      infoText.textContent = `${player.name} ölüm tuzağına yakalandı!`;
+      playSound("kill");
+      return true;
+    }
+
+    function checkMapTrapDamage(player) {
+      const trap = getObstacleAt(player.x, player.y);
+      if (!trap || trap.type !== "trap") {
+        return false;
+      }
+
+      game.obstacles = game.obstacles.filter(o => !(o.type === "trap" && o.x === trap.x && o.y === trap.y));
+      player.hp = Math.max(0, player.hp - MAP_TRAP_DAMAGE);
+      createEffect("trap", player.x, player.y, "#f97316");
+      infoText.textContent = `${player.name} tuzağa bastı! -${MAP_TRAP_DAMAGE} can`;
+      playSound("trap");
+      return true;
+    }
+
+    function startNextTurn() {
+      game.turn = game.turn === 1 ? 2 : 1;
+      const player = currentPlayer();
+      player.actionDone = false;
+      player.abilityArmed = false;
+      if (player.cooldown > 0) {
+        player.cooldown -= 1;
+      }
+      infoText.textContent = `Sıradaki: ${player.name}`;
+    }
+
+    function endTurn() {
+      if (isGameOver()) {
+        render();
+        return;
+      }
+      startNextTurn();
+      render();
+    }
+
+    function isTileEmptyForUtility(x, y) {
+      return inBounds(x, y)
+        && !getPlayerAt(x, y)
+        && !getObstacleAt(x, y)
+        && !hasPowerupAt(x, y);
+    }
+
+    function canUseAbility(player) {
+      return player.cooldown === 0 && !player.actionDone;
+    }
+
+    function armAbility() {
+      const player = currentPlayer();
+      if (!game.started || game.paused || isGameOver()) {
+        return;
+      }
+      if (!canUseAbility(player)) {
+        infoText.textContent = player.cooldown > 0
+          ? `Yetenek beklemede: ${player.cooldown} tur`
+          : "Bu tur aksiyonunu zaten kullandın.";
+        return;
+      }
+
+      player.abilityArmed = !player.abilityArmed;
+      infoText.textContent = player.abilityArmed
+        ? `${CHARACTERS[player.characterId].ability} hedefini seç.`
+        : "Yetenek modu kapatıldı.";
+      render();
+    }
+
+    function sameLineAndClear(a, b) {
+      if (a.x !== b.x && a.y !== b.y) {
+        return false;
+      }
+      return !lineIntersectsWall(a.x, a.y, b.x, b.y);
+    }
+
+    function useMinotoAbility(player, x, y) {
+      const dx = Math.abs(player.x - x);
+      const dy = Math.abs(player.y - y);
+      if (Math.max(dx, dy) !== 1 || !isWallAt(x, y)) {
+        infoText.textContent = "Minoto sadece bitişik duvarı kırabilir.";
+        return false;
+      }
+      game.obstacles = game.obstacles.filter(o => !(o.type === "wall" && o.x === x && o.y === y));
+      createEffect("break", x, y, "#f59e0b");
+      return true;
+    }
+
+    function useHunterAbility(player) {
+      const enemy = enemyPlayer();
+      if (!sameLineAndClear(player, enemy)) {
+        infoText.textContent = "Hunter için düz görüş hattı gerekli.";
+        return false;
+      }
+      if (!applyShieldLogic(player, enemy)) {
+        enemy.hp = 0;
+        createEffect("kill", enemy.x, enemy.y, teamColor(player.team));
+      }
+      return true;
+    }
+
+    function useBuilderAbility(player, x, y) {
+      const dx = Math.abs(player.x - x);
+      const dy = Math.abs(player.y - y);
+      if (Math.max(dx, dy) !== 1 || !isTileEmptyForUtility(x, y)) {
+        infoText.textContent = "İnşaatçı bitişik boş kareye duvar kurar.";
+        return false;
+      }
+      game.obstacles.push({ type: "wall", x, y });
+      createEffect("build", x, y, "#22c55e");
+      return true;
+    }
+
+    function usePortalAbility(player, x, y) {
+      if (!isTileEmptyForUtility(x, y)) {
+        infoText.textContent = "Portal boş kareye kurulmalı.";
+        return false;
+      }
+      const ownPortals = game.portals[player.team];
+      if (ownPortals.length === 2) {
+        ownPortals.shift();
+      }
+      ownPortals.push({ x, y });
+      createEffect("portal", x, y, "#60a5fa");
+      return true;
+    }
+
+    function useFrogAbility(player, x, y) {
+      const dx = Math.abs(player.x - x);
+      const dy = Math.abs(player.y - y);
+      if (!inBounds(x, y) || Math.max(dx, dy) > 3 || isWallAt(x, y)) {
+        infoText.textContent = "Kurbağa en fazla 3 kare sıçrayabilir.";
+        return false;
+      }
+      const occ = getPlayerAt(x, y);
+      if (occ && occ.team === player.team) {
+        infoText.textContent = "Kendi oyuncunun üstüne sıçrayamazsın.";
+        return false;
+      }
+      const originX = player.x;
+      const originY = player.y;
+      player.x = x;
+      player.y = y;
+      if (occ && occ.team !== player.team) {
+        if (applyShieldLogic(player, occ)) {
+          player.x = originX;
+          player.y = originY;
+        } else {
+          occ.hp = 0;
+          createEffect("kill", occ.x, occ.y, teamColor(player.team));
+        }
+      }
+      return true;
+    }
+
+    function useTricksterAbility(player, x, y) {
+      const dx = Math.abs(player.x - x);
+      const dy = Math.abs(player.y - y);
+      if (player.trapCharges <= 0) {
+        infoText.textContent = "Tuzak hakkın kalmadı.";
+        return false;
+      }
+      if (Math.max(dx, dy) !== 1 || !isTileEmptyForUtility(x, y)) {
+        infoText.textContent = "Tuzak bitişik boş kareye kurulur.";
+        return false;
+      }
+      const activeTrap = game.obstacles.some(o => o.type === "deadlyTrap" && o.ownerTeam === player.team);
+      if (activeTrap) {
+        infoText.textContent = "Aynı anda yalnızca 1 aktif ölüm tuzağın olabilir.";
+        return false;
+      }
+      game.obstacles.push({ type: "deadlyTrap", ownerTeam: player.team, x, y });
+      player.trapCharges -= 1;
+      createEffect("trap", x, y, "#ef4444");
+      return true;
+    }
+
+    function executeAbility(player, x, y) {
+      const cfg = CHARACTERS[player.characterId];
+      const handlers = {
+        minoto: () => useMinotoAbility(player, x, y),
+        hunter: () => useHunterAbility(player),
+        builder: () => useBuilderAbility(player, x, y),
+        portal: () => usePortalAbility(player, x, y),
+        frog: () => useFrogAbility(player, x, y),
+        trickster: () => useTricksterAbility(player, x, y)
+      };
+
+      const handler = handlers[player.characterId];
+      if (!handler) {
+        return false;
+      }
+
+      const success = handler();
+      if (success) {
+        player.cooldown = cfg.cooldown;
+        playSound("ability");
+      }
+      return success;
+    }
+
+    function drawGrid() {
+      for (let y = 0; y < GRID; y++) {
+        for (let x = 0; x < GRID; x++) {
+          ctx.fillStyle = tileColor(x, y);
+          ctx.fillRect(x * TILE, y * TILE, TILE, TILE);
+        }
+      }
+    }
+
+    function drawObstacles() {
+      for (const obstacle of game.obstacles) {
+        if (obstacle.type === "wall") {
+          ctx.fillStyle = "#64748b";
+          ctx.fillRect(obstacle.x * TILE + 6, obstacle.y * TILE + 6, TILE - 12, TILE - 12);
+          continue;
+        }
+        ctx.fillStyle = obstacle.type === "deadlyTrap" ? "rgba(239,68,68,0.3)" : "rgba(249,115,22,0.32)";
+        ctx.beginPath();
+        ctx.arc(obstacle.x * TILE + TILE / 2, obstacle.y * TILE + TILE / 2, TILE * 0.2, 0, Math.PI * 2);
+        ctx.fill();
+      }
+    }
+
+    function drawPortals() {
+      for (const team of [1, 2]) {
+        const portals = game.portals[team];
+        for (const portal of portals) {
+          ctx.strokeStyle = team === 1 ? "#60a5fa" : "#f87171";
+          ctx.lineWidth = 3;
+          ctx.beginPath();
+          ctx.arc(portal.x * TILE + TILE / 2, portal.y * TILE + TILE / 2, TILE * 0.22, 0, Math.PI * 2);
+          ctx.stroke();
+        }
+      }
+    }
+
+    function drawPowerups() {
+      for (const p of game.powerups) {
+        const cx = p.x * TILE + TILE / 2;
+        const cy = p.y * TILE + TILE / 2;
+        const r = TILE * 0.3;
+        const meta = POWERUP_META[p.type];
+        const glow = ctx.createRadialGradient(cx, cy, r * 0.2, cx, cy, r * 1.6);
+        glow.addColorStop(0, meta.glow);
+        glow.addColorStop(1, "transparent");
+        ctx.fillStyle = glow;
+        ctx.beginPath();
+        ctx.arc(cx, cy, r * 1.5, 0, Math.PI * 2);
+        ctx.fill();
+
+        ctx.fillStyle = meta.color;
+        ctx.beginPath();
+        ctx.arc(cx, cy, r * 0.5, 0, Math.PI * 2);
+        ctx.fill();
+
+        ctx.fillStyle = "#ffffff";
+        ctx.textAlign = "center";
+        ctx.textBaseline = "middle";
+        ctx.font = `bold ${Math.round(TILE * 0.2)}px sans-serif`;
+        ctx.fillText(meta.symbol, cx, cy);
+      }
+    }
+
+    function drawMoveHints() {
+      const player = currentPlayer();
+      if (game.started && !game.paused && !isGameOver() && player && !player.actionDone && !player.abilityArmed) {
+        for (const tile of movableTiles(player)) {
+          ctx.fillStyle = "rgba(34,197,94,0.24)";
+          ctx.fillRect(tile.x * TILE, tile.y * TILE, TILE, TILE);
+        }
+      }
+    }
+
+    function drawGridLines() {
+      drawEffect();
+
+      ctx.strokeStyle = "rgba(255,255,255,0.12)";
+      for (let i = 0; i <= GRID; i++) {
+        ctx.beginPath();
+        ctx.moveTo(i * TILE, 0);
+        ctx.lineTo(i * TILE, canvas.height);
+        ctx.stroke();
+        ctx.beginPath();
+        ctx.moveTo(0, i * TILE);
+        ctx.lineTo(canvas.width, i * TILE);
+        ctx.stroke();
+      }
+    }
+
+    function drawBoard() {
+      drawGrid();
+      drawObstacles();
+      drawPortals();
+      drawPowerups();
+      drawMoveHints();
+      drawGridLines();
+    }
+
+    function drawPlayers() {
+      for (const p of game.players) {
+        const cx = p.x * TILE + TILE / 2;
+        const cy = p.y * TILE + TILE / 2;
+        ctx.fillStyle = teamColor(p.team);
+        ctx.beginPath();
+        ctx.arc(cx, cy, TILE * 0.28, 0, Math.PI * 2);
+        ctx.fill();
+
+        if (p.team === game.turn) {
+          ctx.strokeStyle = "#ffffff";
+          ctx.lineWidth = 2.5;
+          ctx.beginPath();
+          ctx.arc(cx, cy, TILE * 0.34, 0, Math.PI * 2);
+          ctx.stroke();
+        }
+
+        ctx.fillStyle = "#ffffff";
+        ctx.textAlign = "center";
+        ctx.textBaseline = "middle";
+        ctx.font = "bold 13px sans-serif";
+        ctx.fillText(String(p.hp), cx, cy);
+      }
+    }
+
+    function updateAbilityButton() {
+      const p = currentPlayer();
+      if (!p || !game.started) {
+        abilityBtn.textContent = "Yetenek Kullan";
+        return;
+      }
+      const cfg = CHARACTERS[p.characterId];
+      const cd = p.cooldown > 0 ? ` (CD ${p.cooldown})` : "";
+      abilityBtn.textContent = `${p.abilityArmed ? "Yetenek Modu Açık" : cfg.ability}${cd}`;
+    }
+
+    function render() {
+      drawBoard();
+      drawPlayers();
+
+      const p1 = playerByTeam(1);
+      const p2 = playerByTeam(2);
+      const active = currentPlayer();
+
+      turnBadge.textContent = active ? active.name : "-";
+      turnBadge.className = "badge " + (game.turn === 1 ? "p1" : "p2");
+
+      document.getElementById("p1hp").textContent = p1.hp;
+      document.getElementById("p1bar").style.width = `${Math.max(0, (p1.hp / MAX_HP) * 100)}%`;
+      document.getElementById("p1powers").innerHTML = powerSummaryHTML(p1);
+
+      document.getElementById("p2hp").textContent = p2.hp;
+      document.getElementById("p2bar").style.width = `${Math.max(0, (p2.hp / MAX_HP) * 100)}%`;
+      document.getElementById("p2powers").innerHTML = powerSummaryHTML(p2);
+
+      if (game.paused) {
+        statusText.textContent = "Oyun duraklatıldı.";
+      } else if (game.started) {
+        statusText.textContent = `${active.name} | ${CHARACTERS[active.characterId].label} | ${CHARACTERS[active.characterId].ability} | CD: ${active.cooldown}`;
+      } else {
+        statusText.textContent = "Maç başında karakterini seç.";
+      }
+
+      if (isGameOver()) {
+        infoText.textContent = `Oyun bitti. Kazanan: ${winnerName()}! 🏆`;
+      }
+
+      updateAbilityButton();
+    }
+
+    function restart() {
+      game = newGameState();
+      game.started = true;
+      game.paused = false;
+      menuOverlay.classList.add("hidden");
+      pauseBtn.textContent = "Duraklat";
+      infoText.textContent = "Maç başladı. Bu tur hareket ya da yetenek seç.";
+      render();
+    }
+
+    function togglePause() {
+      if (!game.started || isGameOver()) {
+        return;
+      }
+      game.paused = !game.paused;
+      pauseBtn.textContent = game.paused ? "Devam Et" : "Duraklat";
+      render();
+    }
+
+    function handleMove(player, x, y) {
+      const canMove = movableTiles(player).some(m => m.x === x && m.y === y);
+      if (!canMove) {
+        infoText.textContent = "Geçersiz hareket.";
+        return false;
+      }
+
+      const originX = player.x;
+      const originY = player.y;
+      player.x = x;
+      player.y = y;
+      playSound("move");
+      consumePowerup(player);
+      applyPortalTransit(player);
+
+      checkMapTrapDamage(player);
+
+      if (checkDeadlyTrap(player)) {
+        return true;
+      }
+
+      const enemy = enemyPlayer();
+      if (enemy && player.x === enemy.x && player.y === enemy.y) {
+        if (applyShieldLogic(player, enemy)) {
+          player.x = originX;
+          player.y = originY;
+          return true;
+        }
+        enemy.hp = 0;
+        createEffect("kill", enemy.x, enemy.y, teamColor(player.team));
+        playSound("kill");
+      }
+
+      return true;
+    }
+
+    function handleAbility(player, x, y) {
+      if (!canUseAbility(player)) {
+        infoText.textContent = player.cooldown > 0
+          ? `Yetenek beklemede: ${player.cooldown} tur`
+          : "Bu tur aksiyonunu zaten kullandın.";
+        return false;
+      }
+      return executeAbility(player, x, y);
+    }
+
+    function handleBoardAction(x, y) {
+      if (!game.started || game.paused || isGameOver()) {
+        return;
+      }
+
+      const player = currentPlayer();
+      if (player.actionDone) {
+        infoText.textContent = "Bu tur aksiyonunu kullandın.";
+        return;
+      }
+
+      const success = player.abilityArmed
+        ? handleAbility(player, x, y)
+        : handleMove(player, x, y);
+
+      if (!success) {
+        render();
+        return;
+      }
+
+      player.actionDone = true;
+      player.abilityArmed = false;
+      endTurn();
+    }
+
+    canvas.addEventListener("pointerdown", e => {
+      ensureAudioContext();
+      const rect = canvas.getBoundingClientRect();
+      const scaleX = canvas.width / rect.width;
+      const scaleY = canvas.height / rect.height;
+      const x = Math.floor(((e.clientX - rect.left) * scaleX) / TILE);
+      const y = Math.floor(((e.clientY - rect.top) * scaleY) / TILE);
+      handleBoardAction(x, y);
+    });
+
+    startBtn.addEventListener("click", () => {
+      ensureAudioContext();
+      playSound("button");
+      restart();
+    });
+    pauseBtn.addEventListener("click", () => {
+      ensureAudioContext();
+      playSound("button");
+      togglePause();
+    });
+    resetBtn.addEventListener("click", () => {
+      ensureAudioContext();
+      playSound("button");
+      restart();
+    });
+    abilityBtn.addEventListener("click", () => {
+      ensureAudioContext();
+      playSound("button");
+      armAbility();
+    });
+    soundBtn.addEventListener("click", () => {
+      ensureAudioContext();
+      toggleSound();
+    });
+
+    function gameLoop(timestamp) {
+      const dt = lastFrameTime ? (timestamp - lastFrameTime) / 1000 : 0;
+      lastFrameTime = timestamp;
+      if (game && game.started && !game.paused) {
+        updateEffect(dt);
+      }
+      render();
+      requestAnimationFrame(gameLoop);
+    }
+
+    updatePowerupLegend();
+    game = newGameState();
+    requestAnimationFrame(gameLoop);
+  </script>
+</body>
+</html>
